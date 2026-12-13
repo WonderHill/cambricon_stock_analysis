@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A股 14:30 买点核对看板 · 寒武纪 (688256.SH)</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#090e1a',
+              card: '#111827',
+              cardHover: '#162033',
+              border: '#1f2937',
+              accent: '#38bdf8'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 自定义滚动条与细微动效 */
+    body {
+      background-color: #090e1a;
+      color: #e2e8f0;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(30, 58, 138, 0.16) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(15, 118, 110, 0.1) 0px, transparent 50%);
+      background-attachment: fixed;
+    }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+    .mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 脉冲呼吸灯 */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200 pb-12">
+
+  <!-- 全局消息提示 Toast (替代 alert) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 主容器 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+    <!-- 1. 顶部状态栏与核心行情 -->
+    <header class="glass-card rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        
+        <!-- 左侧：标的名称与核心价格 -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 id="stock-name" class="text-2xl sm:text-3xl font-bold tracking-tight text-white">寒武纪</h1>
+              <span id="stock-code" class="mono-num text-sm font-semibold px-2.5 py-0.5 rounded-md bg-slate-800 text-sky-400 border border-slate-700">688256.SH</span>
+              <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">科创板 · 20%涨跌幅</span>
+            </div>
+            <div class="mt-2 flex items-center gap-4 text-xs sm:text-sm text-slate-400">
+              <span>总市值：<strong id="stock-mcap" class="mono-num text-slate-200 font-medium">约 6,298 亿元</strong></span>
+              <span class="text-slate-600">|</span>
+              <span>动态 PE：<strong class="mono-num text-slate-200 font-medium">~152x</strong></span>
+            </div>
+          </div>
+
+          <div class="hidden sm:block h-12 w-px bg-slate-800"></div>
+
+          <!-- 实时价格与涨跌幅 (A股：红涨绿跌) -->
+          <div class="flex items-baseline gap-3">
+            <span id="stock-price" class="mono-num text-3xl sm:text-4xl font-bold tracking-tight text-emerald-400">1,001.55</span>
+            <div class="flex flex-col">
+              <span id="stock-change-pct" class="mono-num text-sm sm:text-base font-semibold text-emerald-400">-1.75%</span>
+              <span class="text-[11px] text-slate-500">单位：人民币 (元)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：更新时间与 14:30 倒计时 -->
+        <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center lg:items-end xl:items-center gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-800">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-4 py-2.5 flex items-center gap-3 w-full sm:w-auto">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse-dot shrink-0"></span>
+            <div>
+              <div class="text-[11px] text-slate-400 uppercase tracking-wider">距离下次 14:30 更新</div>
+              <div id="countdown-timer" class="mono-num text-base font-bold text-sky-300">--:--:--</div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-400 sm:text-right">
+            <div class="flex items-center gap-1.5 sm:justify-end">
+              <span>数据基准：</span>
+              <span id="data-timestamp" class="mono-num text-slate-200 font-medium">2026-12-11 收盘</span>
+            </div>
+            <div id="data-source-badge" class="mt-1 text-[11px] text-slate-500">数据源：内置基准快照 (支持 data.json)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 核心综合判定横幅 -->
+      <div id="verdict-banner" class="mt-5 rounded-xl p-4 sm:p-5 bg-amber-500/10 border border-amber-500/30 transition-all duration-300">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">策略风格：回踩低吸型</span>
+              <span id="verdict-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">临界观察</span>
+            </div>
+            <h2 id="verdict-title" class="text-lg sm:text-xl font-bold text-amber-200">
+              处于回踩低吸临界观察位 · 暂未触发高胜率买点
+            </h2>
+            <p id="verdict-desc" class="text-xs sm:text-sm text-slate-300">
+              股价已回踩至 MA20 与 1,000 元整数关口支撑带，但短线动量偏弱且板块刚出现回调，建议等待 14:30 尾盘确认企稳信号。
+            </p>
+          </div>
+          
+          <!-- 达标统计数字 -->
+          <div class="flex items-center gap-2 sm:gap-3 shrink-0 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+            <div class="text-center px-2">
+              <div id="stat-pass" class="mono-num text-xl font-bold text-emerald-400">1</div>
+              <div class="text-[11px] text-slate-400">达标</div>
+            </div>
+            <div class="h-8 w-px bg-slate-800"></div>
+            <div class="text-center px-2">
+              <div id="stat-warn" class="mono-num text-xl font-bold text-amber-400">3</div>
+              <div class="text-[11px] text-slate-400">待确认</div>
+            </div>
+            <div class="h-8 w-px bg-slate-800"></div>
+            <div class="text-center px-2">
+              <div id="stat-tbd" class="mono-num text-xl font-bold text-sky-400">1</div>
+              <div class="text-[11px] text-slate-400">盘中待定</div>
+            </div>
+            <div class="h-8 w-px bg-slate-800"></div>
+            <div class="text-center px-2">
+              <div id="stat-fail" class="mono-num text-xl font-bold text-rose-400">1</div>
+              <div class="text-[11px] text-slate-400">未达标</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. 关键价位可视化标尺 (Price Ladder) -->
+    <section class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+        <div>
+          <h3 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+            关键价位可视化标尺 (Price Ladder)
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">区间范围：950 元 — 1,160 元（包含止损防守区、均线支撑与上方压力位）</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5 text-rose-400"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/40 border border-rose-500"></span>止损区</span>
+          <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/40 border border-emerald-500"></span>均线支撑</span>
+          <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500/40 border border-amber-500"></span>阻力区</span>
+        </div>
+      </div>
+
+      <!-- 标尺主体 (桌面端与移动端自适应) -->
+      <div class="relative pt-10 pb-14 px-2 sm:px-4 select-none">
+        <!-- 背景轨道 -->
+        <div class="relative h-3.5 w-full rounded-full bg-slate-800/90 border border-slate-700/80 overflow-hidden">
+          <!-- 止损参考区 967-970 (映射 950~1160 => 跨度210) -->
+          <div class="absolute top-0 bottom-0 bg-rose-500/50 border-x border-rose-400" style="left: 8.1%; width: 2.2%;"></div>
+          <!-- 支撑带 973.72 ~ 993.65 -->
+          <div class="absolute top-0 bottom-0 bg-emerald-500/30" style="left: 11.3%; width: 9.5%;"></div>
+          <!-- 前高强压区 1120 ~ 1150 -->
+          <div class="absolute top-0 bottom-0 bg-amber-500/35 border-x border-amber-400/70" style="left: 81.0%; width: 14.3%;"></div>
+        </div>
+
+        <!-- 当前价动态高亮指针 -->
+        <div id="ladder-pointer" class="absolute top-1 transition-all duration-500 ease-out z-20" style="left: 24.55%;">
+          <div class="relative -translate-x-1/2 flex flex-col items-center">
+            <div class="px-2.5 py-1 rounded-md bg-sky-500 text-slate-950 font-bold text-xs mono-num shadow-lg shadow-sky-500/30 whitespace-nowrap">
+              当前 <span id="ladder-price-text">1,001.55</span>
+            </div>
+            <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-sky-500"></div>
+            <div class="w-0.5 h-6 bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]"></div>
+          </div>
+        </div>
+
+        <!-- 静态关键刻度线 -->
+        <!-- 止损参考 967-970 -->
+        <div class="absolute top-10 -translate-x-1/2 flex flex-col items-center" style="left: 9.0%;">
+          <div class="w-0.5 h-4 bg-rose-400"></div>
+          <div class="mt-1 text-center">
+            <div class="mono-num text-[11px] font-semibold text-rose-400">967-970</div>
+            <div class="text-[10px] text-slate-400 whitespace-nowrap">止损参考</div>
+          </div>
+        </div>
+
+        <!-- MA60 973.72 -->
+        <div class="absolute top-10 -translate-x-1/2 hidden sm:flex flex-col items-center" style="left: 15.5%;">
+          <div class="w-0.5 h-3 bg-emerald-400/80"></div>
+          <div class="mt-5 text-center">
+            <div class="mono-num text-[11px] font-medium text-emerald-300">973.72</div>
+            <div class="text-[10px] text-slate-500">MA60</div>
+          </div>
+        </div>
+
+        <!-- MA20 / 布林中轨 993.65 -->
+        <div class="absolute top-10 -translate-x-1/2 flex flex-col items-center" style="left: 23.0%;">
+          <div class="w-0.5 h-4 bg-emerald-400"></div>
+          <div class="mt-1 text-center">
+            <div class="mono-num text-[11px] font-semibold text-emerald-400">993.65</div>
+            <div class="text-[10px] text-slate-400 whitespace-nowrap">MA20/中轨</div>
+          </div>
+        </div>
+
+        <!-- MA10 第一压力 1041.26 -->
+        <div class="absolute top-10 -translate-x-1/2 flex flex-col items-center" style="left: 43.5%;">
+          <div class="w-0.5 h-4 bg-amber-400"></div>
+          <div class="mt-1 text-center">
+            <div class="mono-num text-[11px] font-semibold text-amber-300">1,041.26</div>
+            <div class="text-[10px] text-slate-400 whitespace-nowrap">MA10 压力</div>
+          </div>
+        </div>
+
+        <!-- 前高强压区 1120-1150 -->
+        <div class="absolute top-10 -translate-x-1/2 flex flex-col items-center" style="left: 88.1%;">
+          <div class="w-0.5 h-4 bg-amber-500"></div>
+          <div class="mt-1 text-center">
+            <div class="mono-num text-[11px] font-semibold text-amber-400">1,120-1,150</div>
+            <div class="text-[10px] text-slate-400 whitespace-nowrap">前高强压区</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 移动端关键点位精简图例 -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-3 border-t border-slate-800/80 text-xs">
+        <div class="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800">
+          <div class="text-slate-500">止损防守区</div>
+          <div class="mono-num font-semibold text-rose-400 mt-0.5">967 - 970</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800">
+          <div class="text-slate-500">MA60 支撑</div>
+          <div class="mono-num font-semibold text-emerald-300 mt-0.5">973.72</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800">
+          <div class="text-slate-500">MA20 / 布林中轨</div>
+          <div class="mono-num font-semibold text-emerald-400 mt-0.5">993.65</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800">
+          <div class="text-slate-500">MA10 第一压力</div>
+          <div class="mono-num font-semibold text-amber-300 mt-0.5">1,041.26</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg p-2.5 border border-slate-800 col-span-2 sm:col-span-1">
+          <div class="text-slate-500">前高强压区</div>
+          <div class="mono-num font-semibold text-amber-400 mt-0.5">1,120 - 1,150</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 六维买点速查清单 -->
+    <section>
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+          <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+          六维买点速查清单
+        </h3>
+        <span class="text-xs text-slate-400">适用周期：1 个月以内短中线波段</span>
+      </div>
+
+      <!-- 清单卡片网格 (由 JS 动态渲染) -->
+      <div id="checklist-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- 卡片将由 renderDashboard() 填充 -->
+      </div>
+    </section>
+
+    <!-- 4. 交互式“14:30 盘中模拟推演 / 数据更新”面板 -->
+    <section class="glass-card rounded-2xl overflow-hidden shadow-xl">
+      <button id="toggle-sim-btn" type="button" class="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-slate-800/40 transition-colors">
+        <div class="flex items-center gap-3">
+          <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+          </span>
+          <div>
+            <h3 class="text-base font-semibold text-white">14:30 盘中模拟推演 / 手动核对面板</h3>
+            <p class="text-xs text-slate-400">输入盘中实时数值，动态重算六维状态、标尺指针与综合买点结论</p>
+          </div>
+        </div>
+        <svg id="sim-chevron" class="w-5 h-5 text-slate-400 transform transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+      </button>
+
+      <div id="sim-panel-body" class="px-5 sm:px-6 pb-6 pt-2 border-t border-slate-800/80">
+        <form id="sim-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-3">
+          <!-- 最新价 -->
+          <div>
+            <label for="input-price" class="block text-xs font-medium text-slate-400 mb-1.5">最新价 (元)</label>
+            <input id="input-price" type="number" step="0.01" value="1001.55" class="mono-num w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500" />
+          </div>
+
+          <!-- 60分钟 RSI -->
+          <div>
+            <label for="input-rsi" class="block text-xs font-medium text-slate-400 mb-1.5">60分钟 RSI(14)</label>
+            <input id="input-rsi" type="number" step="0.01" value="45.54" class="mono-num w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500" />
+          </div>
+
+          <!-- 是否站稳分时均价线 -->
+          <div>
+            <label for="input-vwap" class="block text-xs font-medium text-slate-400 mb-1.5">14:30 分时均价线 (VWAP)</label>
+            <select id="input-vwap" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+              <option value="tbd" selected>休市 / 待盘中确认</option>
+              <option value="above">已站稳分时均价线上方</option>
+              <option value="below">位于分时均价线下方</option>
+            </select>
+          </div>
+
+          <!-- 成交量/5日均量比值 -->
+          <div>
+            <label for="input-vol-ratio" class="block text-xs font-medium text-slate-400 mb-1.5">成交量 / 5日均量比</label>
+            <input id="input-vol-ratio" type="number" step="0.01" value="1.07" class="mono-num w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500" />
+          </div>
+
+          <!-- 科创50涨跌幅 -->
+          <div>
+            <label for="input-star50" class="block text-xs font-medium text-slate-400 mb-1.5">科创50 涨跌幅 (%)</label>
+            <input id="input-star50" type="number" step="0.01" value="-2.82" class="mono-num w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500" />
+          </div>
+        </form>
+
+        <!-- 操作按钮栏 -->
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800/60">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btn-recalc" type="button" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition-colors shadow-lg shadow-sky-500/20">
+              重新核对
+            </button>
+            <button id="btn-preset-bull" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium text-xs transition-colors">
+              模拟达标场景 (14:30 企稳)
+            </button>
+            <button id="btn-reset" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-medium text-xs transition-colors">
+              恢复 12/11 收盘数据
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-copy-json" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+              复制 data.json 模板
+            </button>
+            <button id="btn-download-json" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs flex items-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              导出 JSON
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 底部风控与退出锚点卡片 -->
+    <section class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl">
+      <h3 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+        <svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        风控纪律与退出锚点（1个月波段约束）
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-xl bg-rose-500/5 border border-rose-500/25 p-4">
+          <div class="text-xs font-semibold text-rose-400 uppercase tracking-wider">价格止损位</div>
+          <div class="mono-num text-lg font-bold text-white mt-1">跌破 967 – 970 元</div>
+          <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+            若收盘有效跌破近期两次下影线低点及 MA60（973.72），说明本次回踩承接失败，短线结构转弱，应果断止损。
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-amber-500/5 border border-amber-500/25 p-4">
+          <div class="text-xs font-semibold text-amber-400 uppercase tracking-wider">第一目标压力</div>
+          <div class="mono-num text-lg font-bold text-white mt-1">1,033 – 1,042 元</div>
+          <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+            对应近期波段小高点与 MA10 压制位；若放量突破，上方强压力区位于 1,120 – 1,150 元（11月底密集套牢区）。
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-sky-500/5 border border-sky-500/25 p-4">
+          <div class="text-xs font-semibold text-sky-400 uppercase tracking-wider">时间止损约束</div>
+          <div class="mono-num text-lg font-bold text-white mt-1">5 – 10 个交易日</div>
+          <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+            若触发信号介入后，5–10 个交易日内股价始终在 970–1,035 区间无量横盘、未能按预期启动，说明逻辑未兑现，主动撤离。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 页脚免责声明 -->
+    <footer class="text-center text-xs text-slate-500 pt-2 pb-6 space-y-1">
+      <p>免责声明：本看板数据与技术指标核对逻辑仅供个人量化策略研究与逻辑参考，不构成任何具体投资建议。</p>
+      <p class="mono-num text-[11px] text-slate-600">GitHub Pages Ready · Auto-fetches ./data.json on load</p>
+    </footer>
+
+  </div>
+
+  <!-- 核心交互逻辑 -->
+  <script>
+    /**
+     * 默认内置基准数据（截至 2026-12-11 收盘）
+     * 部署到 GitHub Pages 后，可通过定时脚本更新同目录下的 data.json 自动覆盖此数据
+     */
+    const DEFAULT_DATA = {
+      stockName: "寒武纪",
+      stockCode: "688256.SH",
+      marketCap: "约 6,298 亿元",
+      updatedAt: "2026-12-11 收盘",
+      prevClose: 1019.39,
+      price: 1001.55,
+      changePct: -1.75,
+      ma5: 1012.71,
+      ma10: 1041.26,
+      ma20: 993.65,
+      ma60: 973.72,
+      macd: -9.23,
+      rsi60m: 45.54,
+      volRatio: 1.07,
+      vwapStatus: "tbd", // "tbd" | "above" | "below"
+      star50ChangePct: -2.82,
+      star50Index: 1347.97,
+      customChecklist: null // 若 data.json 提供自定义清单则优先使用，否则由规则引擎动态生成
+    };
+
+    let currentData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+
+    /**
+     * 语义色样式映射表
+     * pass: 达标(翠绿) | warn: 半达标/待确认(琥珀黄) | fail: 未达标(玫红) | tbd: 盘中待定(天蓝)
+     */
+    const STATUS_STYLES = {
+      pass: {
+        badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+        border: "border-emerald-500/30 hover:border-emerald-500/50",
+        dot: "bg-emerald-400"
+      },
+      warn: {
+        badge: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+        border: "border-amber-500/30 hover:border-amber-500/50",
+        dot: "bg-amber-400"
+      },
+      fail: {
+        badge: "bg-rose-500/15 text-rose-300 border-rose-500/40",
+        border: "border-rose-500/30 hover:border-rose-500/50",
+        dot: "bg-rose-400"
+      },
+      tbd: {
+        badge: "bg-sky-500/15 text-sky-300 border-sky-500/40",
+        border: "border-sky-500/30 hover:border-sky-500/50",
+        dot: "bg-sky-400"
+      }
+    };
+
+    /**
+     * 根据当前行情参数动态计算六维核对清单
+     */
+    function evaluateChecklist(data) {
+      const { price, ma5, ma10, ma20, ma60, macd, rsi60m, volRatio, vwapStatus, star50ChangePct, star50Index } = data;
+
+      // 1. 趋势过滤 (日线 MA20 + MACD)
+      let trendStatus = "warn", trendLabel = "半达标";
+      let trendDesc = "中期趋势线暂未有效跌破，但短线回调动能尚未消化完毕。";
+      if (price >= ma20 && price >= ma5) {
+        trendStatus = "pass"; trendLabel = "趋势达标";
+        trendDesc = "股价重新站稳 MA5 与 MA20 上方，中期上升结构保持完好。";
+      } else if (price < ma20) {
+        trendStatus = "fail"; trendLabel = "跌破趋势";
+        trendDesc = "股价已跌破 MA20 中期生命线，短线趋势转弱，需防范进一步下探。";
+      }
+
+      // 2. 价格位置 (日线 BOLL / 均线)
+      let posStatus = "pass", posLabel = "符合回踩位";
+      let posDesc = "适合按回踩低吸型跟踪，暂不具备带宽收窄后突破形态。";
+      if (price < 970) {
+        posStatus = "fail"; posLabel = "跌破支撑区";
+        posDesc = "价格跌破 970 元关键防守位及 MA60 支撑，回踩低吸逻辑失效。";
+      } else if (price > ma10) {
+        posStatus = "warn"; posLabel = "偏离低吸区";
+        posDesc = "价格已反弹至 MA10 上方，盈亏比有所下降，注意上方压力。";
+      }
+
+      // 3. 动量拐点 (RSI14 / 60分钟 KDJ)
+      let momStatus = "warn", momLabel = "待确认";
+      let momDesc = "已回到低吸备选区，需待盘中确认 60 分钟级别拐头向上。";
+      if (rsi60m >= 48 && rsi60m <= 68 && price >= ma20) {
+        momStatus = "pass"; momLabel = "拐头确认";
+        momDesc = "60 分钟动量指标从回调区回升至强势区间，短线买盘动能恢复。";
+      } else if (rsi60m < 35) {
+        momStatus = "fail"; momLabel = "动量偏弱";
+        momDesc = "短周期动量持续走弱，尚未出现止跌企稳信号，切勿盲目抄底。";
+      }
+
+      // 4. 量能确认 (成交量 vs 5日均量)
+      let volStatus = "warn", volLabel = "缩量有分歧";
+      let volDesc = "较 11 月底显著缩量，但当日仍有机构与主力抛压。";
+      if (volRatio <= 0.85 && price >= ma20) {
+        volStatus = "pass"; volLabel = "缩量企稳";
+        volDesc = "成交量萎缩至 5 日均量 0.85 倍以下，显示筹码锁定良好、抛压枯竭。";
+      } else if (volRatio >= 1.15 && price >= ma5) {
+        volStatus = "pass"; volLabel = "放量承接";
+        volDesc = "企稳反抽伴随温和放量，资金回流迹象明显。";
+      } else if (volRatio > 1.3 && price < ma20) {
+        volStatus = "fail"; volLabel = "放量破位";
+        volDesc = "放量跌破关键均线，表明资金出逃意愿强烈。";
+      }
+
+      // 5. 盘中择时 (分时均价线 / 14:30)
+      let timingStatus = "tbd", timingLabel = "待盘中确认";
+      let timingMetric = "当前休市，需在 14:30 后确认站稳当日分时均价线且不破 970 支撑。";
+      let timingDesc = "尾盘确认窗口可有效过滤早盘情绪毛刺与诱多陷阱。";
+      if (vwapStatus === "above") {
+        timingStatus = "pass"; timingLabel = "尾盘站稳";
+        timingMetric = "14:30 价格稳定运行于当日分时均价线 (VWAP) 上方。";
+        timingDesc = "全天买盘占优，尾盘承接稳健，符合 A 股 T+1 择时要求。";
+      } else if (vwapStatus === "below") {
+        timingStatus = "fail"; timingLabel = "弱于均价线";
+        timingMetric = "14:30 价格仍受压于当日分时均价线 (VWAP) 下方。";
+        timingDesc = "日内多头承接乏力，暂不建议在尾盘抢跑介入。";
+      }
+
+      // 6. 板块共振 (科创50 / 半导体)
+      let sectorStatus = "fail", sectorLabel = "暂未共振";
+      let sectorDesc = "个股略抗跌于指数，但板块整体回撤，缺乏顺风共振。";
+      if (star50ChangePct >= 0) {
+        sectorStatus = "pass"; sectorLabel = "板块共振";
+        sectorDesc = "科创 50 指数企稳翻红，板块情绪回暖，形成良好顺风环境。";
+      } else if (star50ChangePct > -1.0) {
+        sectorStatus = "warn"; sectorLabel = "板块企稳中";
+        sectorDesc = "科创 50 跌幅收窄，板块抛压减轻，可继续观察共振强度。";
+      }
+
+      return [
+        {
+          title: "趋势过滤",
+          sub: "日线 MA20 + MACD",
+          status: trendStatus,
+          label: trendLabel,
+          metric: `现价 ${price.toFixed(2)} ${price >= ma20 ? '>' : '<'} MA20(${ma20})，MA5(${ma5}) / MA10(${ma10})，MACD ${macd}`,
+          desc: trendDesc
+        },
+        {
+          title: "价格位置",
+          sub: "日线 BOLL / 均线",
+          status: posStatus,
+          label: posLabel,
+          metric: `紧贴布林中轨(${ma20})与 1,000 元关口，下方 MA60(${ma60}) 两次获承接`,
+          desc: posDesc
+        },
+        {
+          title: "动量拐点",
+          sub: "RSI14 / 60分钟 KDJ",
+          status: momStatus,
+          label: momLabel,
+          metric: `60分钟 / 日线 RSI(14) 约 ${rsi60m.toFixed(2)}（强势股回调参考区间 40–50）`,
+          desc: momDesc
+        },
+        {
+          title: "量能确认",
+          sub: "成交量 vs 5日均量",
+          status: volStatus,
+          label: volLabel,
+          metric: `量比 5 日均量 ${volRatio.toFixed(2)} 倍（12/11 基准：10.92 万手 / 108.08 亿）`,
+          desc: volDesc
+        },
+        {
+          title: "盘中择时",
+          sub: "分时均价线 / 14:30",
+          status: timingStatus,
+          label: timingLabel,
+          metric: timingMetric,
+          desc: timingDesc
+        },
+        {
+          title: "板块共振",
+          sub: "科创50 / 半导体",
+          status: sectorStatus,
+          label: sectorLabel,
+          metric: `科创50 涨跌幅 ${star50ChangePct >= 0 ? '+' : ''}${star50ChangePct.toFixed(2)}%（基准 ${star50Index} 点）`,
+          desc: sectorDesc
+        }
+      ];
+    }
+
+    /**
+     * 渲染整个看板 UI
+     */
+    function renderDashboard(data) {
+      // 1. 头部基础信息
+      document.getElementById("stock-name").textContent = data.stockName;
+      document.getElementById("stock-code").textContent = data.stockCode;
+      document.getElementById("stock-mcap").textContent = data.marketCap;
+      document.getElementById("data-timestamp").textContent = data.updatedAt;
+
+      const priceEl = document.getElementById("stock-price");
+      const pctEl = document.getElementById("stock-change-pct");
+      priceEl.textContent = data.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      // A股红涨绿跌
+      const isUp = data.changePct > 0;
+      const isDown = data.changePct < 0;
+      const colorClass = isUp ? "text-red-400" : isDown ? "text-emerald-400" : "text-slate-200";
+      priceEl.className = `mono-num text-3xl sm:text-4xl font-bold tracking-tight ${colorClass}`;
+      pctEl.className = `mono-num text-sm sm:text-base font-semibold ${colorClass}`;
+      pctEl.textContent = `${isUp ? '+' : ''}${data.changePct.toFixed(2)}%`;
+
+      // 2. 更新价格标尺指针 (区间 950 ~ 1160)
+      const minP = 950, maxP = 1160;
+      const clampedPrice = Math.max(minP, Math.min(maxP, data.price));
+      const pctPos = ((clampedPrice - minP) / (maxP - minP)) * 100;
+      document.getElementById("ladder-pointer").style.left = `${pctPos.toFixed(2)}%`;
+      document.getElementById("ladder-price-text").textContent = data.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      // 3. 计算并渲染六维清单
+      const checklist = evaluateChecklist(data);
+      const grid = document.getElementById("checklist-grid");
+      grid.innerHTML = "";
+
+      const counts = { pass: 0, warn: 0, tbd: 0, fail: 0 };
+
+      checklist.forEach(item => {
+        counts[item.status]++;
+        const st = STATUS_STYLES[item.status];
+        const card = document.createElement("div");
+        card.className = `glass-card rounded-xl p-4 sm:p-5 border transition-all duration-200 flex flex-col justify-between ${st.border}`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h4 class="text-sm sm:text-base font-semibold text-white">${item.title}</h4>
+                <div class="text-[11px] text-slate-400 mt-0.5">${item.sub}</div>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0 ${st.badge}">
+                <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                ${item.label}
+              </span>
+            </div>
+            <div class="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/80 mb-3">
+              <p class="mono-num text-xs text-slate-200 leading-relaxed">${item.metric}</p>
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">${item.desc}</p>
+        `;
+        grid.appendChild(card);
+      });
+
+      // 4. 更新达标统计与顶部综合判定横幅
+      document.getElementById("stat-pass").textContent = counts.pass;
+      document.getElementById("stat-warn").textContent = counts.warn;
+      document.getElementById("stat-tbd").textContent = counts.tbd;
+      document.getElementById("stat-fail").textContent = counts.fail;
+
+      const banner = document.getElementById("verdict-banner");
+      const badge = document.getElementById("verdict-badge");
+      const title = document.getElementById("verdict-title");
+      const desc = document.getElementById("verdict-desc");
+
+      if (counts.fail === 0 && counts.pass >= 5) {
+        // 满足买点触发条件
+        banner.className = "mt-5 rounded-xl p-4 sm:p-5 bg-emerald-500/10 border border-emerald-500/40 transition-all duration-300";
+        badge.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        badge.textContent = "信号触发";
+        title.className = "text-lg sm:text-xl font-bold text-emerald-300";
+        title.textContent = "满足回踩低吸触发条件 · 可按纪律分批执行";
+        desc.textContent = "价格站稳均线与分时均价线，动量拐头且板块配合良好。入场前请再次确认 967–970 元止损防守位。";
+      } else if (data.price < 970 || counts.fail >= 3) {
+        // 跌破防守或多项不达标
+        banner.className = "mt-5 rounded-xl p-4 sm:p-5 bg-rose-500/10 border border-rose-500/40 transition-all duration-300";
+        badge.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40";
+        badge.textContent = "风控观望";
+        title.className = "text-lg sm:text-xl font-bold text-rose-300";
+        title.textContent = "多项指标未达标或跌破防守 · 暂不建议介入";
+        desc.textContent = "当前短线结构偏弱或缺乏承接，盲目左侧抄底胜率较低，建议继续空仓观察。";
+      } else {
+        // 临界观察位（默认状态）
+        banner.className = "mt-5 rounded-xl p-4 sm:p-5 bg-amber-500/10 border border-amber-500/30 transition-all duration-300";
+        badge.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        badge.textContent = "临界观察";
+        title.className = "text-lg sm:text-xl font-bold text-amber-200";
+        title.textContent = "处于回踩低吸临界观察位 · 暂未触发高胜率买点";
+        desc.textContent = "股价已回踩至 MA20 与 1,000 元整数关口支撑带，但短线动量或板块共振尚未完全确认，建议等待 14:30 尾盘信号。";
+      }
+    }
+
+    /**
+     * 距离下一个工作日 14:30 的实时倒计时
+     */
+    function updateCountdown() {
+      const now = new Date();
+      let target = new Date(now);
+      target.setHours(14, 30, 0, 0);
+
+      // 如果今天已过 14:30，或者今天是周末，顺延到下一个工作日
+      if (now >= target || now.getDay() === 0 || now.getDay() === 6) {
+        do {
+          target.setDate(target.getDate() + 1);
+        } while (target.getDay() === 0 || target.getDay() === 6);
+      }
+
+      const diffMs = target - now;
+      const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diffMs / (1000 * 60 * 60)) % 24);
+      const mins = Math.floor((diffMs / (1000 * 60)) % 60);
+      const secs = Math.floor((diffMs / 1000) % 60);
+
+      const pad = n => String(n).padStart(2, "0");
+      const text = days > 0
+        ? `${days}天 ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+        : `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+
+      document.getElementById("countdown-timer").textContent = text;
+    }
+
+    /**
+     * 显示自定义 Toast 提示（严禁使用 alert）
+     */
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-950/90 border-emerald-500/50 text-emerald-200",
+        info: "bg-slate-900/95 border-sky-500/50 text-sky-200",
+        warn: "bg-amber-950/90 border-amber-500/50 text-amber-200"
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-2xl transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "-translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    /**
+     * 同步表单输入值
+     */
+    function syncFormInputs(data) {
+      document.getElementById("input-price").value = data.price;
+      document.getElementById("input-rsi").value = data.rsi60m;
+      document.getElementById("input-vwap").value = data.vwapStatus;
+      document.getElementById("input-vol-ratio").value = data.volRatio;
+      document.getElementById("input-star50").value = data.star50ChangePct;
+    }
+
+    /**
+     * 尝试从同目录加载 data.json（适配 GitHub Pages 自动化更新）
+     */
+    async function tryLoadExternalJson() {
+      try {
+        const resp = await fetch("./data.json", { cache: "no-store" });
+        if (!resp.ok) throw new Error("No external data.json");
+        const json = await resp.json();
+        currentData = { ...DEFAULT_DATA, ...json };
+        document.getElementById("data-source-badge").textContent = "数据源：已自动加载 ./data.json";
+        syncFormInputs(currentData);
+        renderDashboard(currentData);
+      } catch (err) {
+        // 优雅回退至内置基准数据，不报错
+        syncFormInputs(currentData);
+        renderDashboard(currentData);
+      }
+    }
+
+    /**
+     * 事件绑定与初始化
+     */
+    window.addEventListener("DOMContentLoaded", () => {
+      tryLoadExternalJson();
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+
+      // 折叠/展开模拟面板
+      const toggleBtn = document.getElementById("toggle-sim-btn");
+      const simBody = document.getElementById("sim-panel-body");
+      const chevron = document.getElementById("sim-chevron");
+      toggleBtn.addEventListener("click", () => {
+        simBody.classList.toggle("hidden");
+        chevron.classList.toggle("rotate-180");
+      });
+
+      // 重新核对按钮
+      document.getElementById("btn-recalc").addEventListener("click", () => {
+        const newPrice = parseFloat(document.getElementById("input-price").value);
+        const newRsi = parseFloat(document.getElementById("input-rsi").value);
+        const newVwap = document.getElementById("input-vwap").value;
+        const newVolRatio = parseFloat(document.getElementById("input-vol-ratio").value);
+        const newStar50 = parseFloat(document.getElementById("input-star50").value);
+
+        if (isNaN(newPrice) || isNaN(newRsi) || isNaN(newVolRatio) || isNaN(newStar50)) {
+          showToast("请确保所有数值输入框均为有效数字", "warn");
+          return;
+        }
+
+        const calcPct = ((newPrice - currentData.prevClose) / currentData.prevClose) * 100;
+        currentData = {
+          ...currentData,
+          price: newPrice,
+          changePct: Number(calcPct.toFixed(2)),
+          rsi60m: newRsi,
+          vwapStatus: newVwap,
+          volRatio: newVolRatio,
+          star50ChangePct: newStar50,
+          updatedAt: "盘中模拟推演"
+        };
+
+        document.getElementById("data-source-badge").textContent = "数据源：手动模拟推演";
+        renderDashboard(currentData);
+        showToast("已按最新盘中数值完成六维重算", "success");
+      });
+
+      // 一键模拟达标场景
+      document.getElementById("btn-preset-bull").addEventListener("click", () => {
+        document.getElementById("input-price").value = 1018.50;
+        document.getElementById("input-rsi").value = 54.20;
+        document.getElementById("input-vwap").value = "above";
+        document.getElementById("input-vol-ratio").value = 1.25;
+        document.getElementById("input-star50").value = 0.86;
+        document.getElementById("btn-recalc").click();
+      });
+
+      // 恢复 12/11 收盘默认数据
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        currentData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        document.getElementById("data-source-badge").textContent = "数据源：内置基准快照 (支持 data.json)";
+        syncFormInputs(currentData);
+        renderDashboard(currentData);
+        showToast("已恢复至 2026-12-11 收盘基准数据", "info");
+      });
+
+      // 复制 data.json 模板 (使用 document.execCommand 兼容 iframe 环境)
+      document.getElementById("btn-copy-json").addEventListener("click", () => {
+        const jsonStr = JSON.stringify(currentData, null, 2);
+        const textarea = document.createElement("textarea");
+        textarea.value = jsonStr;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand("copy");
+          showToast("data.json 模板已复制到剪贴板", "success");
+        } catch (e) {
+          showToast("复制失败，请使用导出 JSON 按钮", "warn");
+        }
+        document.body.removeChild(textarea);
+      });
+
+      // 导出 data.json 文件
+      document.getElementById("btn-download-json").addEventListener("click", () => {
+        const jsonStr = JSON.stringify(currentData, null, 2);
+        const blob = new Blob([jsonStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "data.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("已开始下载 data.json", "success");
+      });
+    });
+  </script>
+</body>
+</html>
