@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+import random
 import sys
 import time
 from zoneinfo import ZoneInfo
@@ -21,17 +22,18 @@ MAX_RETRIES = 3
 
 
 def retry_call(func, *args, **kwargs):
-    """带指数退避的重试封装"""
+    """带随机延迟和重试的封装，规避东方财富限流"""
     last_err = None
     for attempt in range(1, MAX_RETRIES + 1):
         try:
+            time.sleep(random.uniform(3, 8))
             df = func(*args, **kwargs)
             if df is not None and len(df) > 0:
                 return df
             raise ValueError("返回数据为空")
         except Exception as e:
             last_err = e
-            wait_sec = attempt * 10 # 增加重试间隔
+            wait_sec = attempt * 20
             print(f"[警告] 第 {attempt}/{MAX_RETRIES} 次拉取失败: {e}，{wait_sec}s 后重试...")
             time.sleep(wait_sec)
     raise RuntimeError(f"连续 {MAX_RETRIES} 次拉取失败: {last_err}")
@@ -81,48 +83,39 @@ def fetch_market_data():
     end_date = now_cn.strftime("%Y%m%d")
     start_date = (now_cn - datetime.timedelta(days=180)).strftime("%Y%m%d")
 
-    # 使用腾讯接口 (TX) 替代东方财富 (EM)，腾讯接口对 GitHub Actions 更友好
-    # 个股日线 (前复权)
-    # stock_zh_a_hist_tx 返回: 日期, 开盘, 收盘, 最高, 最低, 成交量, 成交额
+    # 1. 个股日线（前复权）
     daily = retry_call(
-        ak.stock_zh_a_hist_tx,
-        symbol="sh" + STOCK_CODE,
+        ak.stock_zh_a_hist_em,
+        symbol=STOCK_CODE,
+        period="daily",
         start_date=start_date,
         end_date=end_date,
         adjust="qfq",
     )
-    # 腾讯接口返回英文列名: date, open, close, high, low, amount
-    daily = daily.rename(columns={
-        "date": "日期", "open": "开盘", "close": "收盘",
-        "high": "最高", "low": "最低", "amount": "成交量",
-    })
-    for col in ["开盘", "收盘", "最高", "最低", "成交量"]:
+    for col in ["开盘", "收盘", "最高", "最低", "成交量", "成交额", "涨跌幅", "换手率"]:
         daily[col] = pd.to_numeric(daily[col], errors="coerce")
-    daily["成交额"] = 0
-    daily["涨跌幅"] = daily["收盘"].pct_change() * 100
-    daily["换手率"] = 0
 
-    # 个股 60 分钟线 (新浪接口)
+    # 2. 个股 60 分钟线
     min60 = retry_call(
-        ak.stock_zh_a_hist_min_sina,
+        ak.stock_zh_a_hist_min_em,
         symbol=STOCK_CODE,
         period="60",
+        adjust="qfq",
     )
-    # 新浪接口返回: day, open, high, low, close, volume
-    min60 = min60.rename(columns={"day": "日期", "open": "开盘", "close": "收盘", "high": "最高", "low": "最低", "volume": "成交量"})
-    min60["成交额"] = 0 # 补齐
+    min60 = min60.rename(columns={"时间": "日期"})
+    for col in ["开盘", "收盘", "最高", "最低", "成交量", "成交额"]:
+        min60[col] = pd.to_numeric(min60[col], errors="coerce")
 
-    # 科创50指数日线
-    # 改用 stock_zh_index_daily_tx (腾讯接口)
+    # 3. 科创50指数日线
     index_df = retry_call(
-        ak.stock_zh_index_daily_tx,
-        symbol="sh" + INDEX_CODE,
+        ak.index_zh_a_hist,
+        symbol=INDEX_CODE,
+        period="daily",
         start_date=(now_cn - datetime.timedelta(days=30)).strftime("%Y%m%d"),
         end_date=end_date,
     )
-    index_df = index_df.rename(columns={"date": "日期", "close": "收盘"})
     index_df["收盘"] = pd.to_numeric(index_df["收盘"], errors="coerce")
-    index_df["涨跌幅"] = index_df["收盘"].pct_change() * 100
+    index_df["涨跌幅"] = pd.to_numeric(index_df["涨跌幅"], errors="coerce")
 
     return daily, min60, index_df
 
@@ -145,14 +138,12 @@ def evaluate_checklist(daily: pd.DataFrame, min60: pd.DataFrame, index_df: pd.Da
     daily["VOL_MA5"] = daily["成交量"].rolling(5).mean()
 
     latest = daily.iloc[-1]
-    prev = daily.iloc[-2]
 
     price = float(latest["收盘"])
     pct_chg = float(latest["涨跌幅"])
     ma5 = float(latest["MA5"])
     ma10 = float(latest["MA10"])
     ma20 = float(latest["MA20"])
-    ma20_prev = float(prev["MA20"])
     ma60 = float(latest["MA60"])
     rsi_daily = float(latest["RSI14"])
     macd_val = float(latest["MACD"])
@@ -161,7 +152,7 @@ def evaluate_checklist(daily: pd.DataFrame, min60: pd.DataFrame, index_df: pd.Da
     vol_ratio = vol / vol_ma5 if vol_ma5 > 0 else 1
     amount_yi = float(latest["成交额"]) / 1e8
     turnover = float(latest["换手率"])
-    vwap = 0 # 简化处理
+    vwap = 0
 
     # --- 60分钟指标 ---
     min60["RSI14"] = calc_rsi(min60["收盘"], 14)
@@ -176,7 +167,7 @@ def evaluate_checklist(daily: pd.DataFrame, min60: pd.DataFrame, index_df: pd.Da
 
     # --- 逻辑判断 (Checklist) ---
     checks = []
-    stop_loss = ma20 * 0.95 # 粗略止损位
+    stop_loss = ma20 * 0.95
     resistance_high = float(latest["BOLL_UPPER"])
 
     # 1. 均线 (MA)
