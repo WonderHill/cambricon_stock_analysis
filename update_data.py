@@ -83,7 +83,7 @@ def fetch_market_data():
 
     # 1. 个股日线（前复权）
     daily = retry_call(
-        ak.stock_zh_a_hist,
+        getattr(ak, "stock_zh_a_hist_em", None) or ak.stock_zh_a_hist,
         symbol=STOCK_CODE,
         period="daily",
         start_date=start_date,
