@@ -83,39 +83,49 @@ def fetch_market_data():
     end_date = now_cn.strftime("%Y%m%d")
     start_date = (now_cn - datetime.timedelta(days=180)).strftime("%Y%m%d")
 
-    # 1. 个股日线（前复权）
+    # 1. 个股日线（腾讯接口，对海外节点友好）
     daily = retry_call(
-        ak.stock_zh_a_hist_em,
-        symbol=STOCK_CODE,
-        period="daily",
+        ak.stock_zh_a_hist_tx,
+        symbol="sh" + STOCK_CODE,
         start_date=start_date,
         end_date=end_date,
         adjust="qfq",
     )
-    for col in ["开盘", "收盘", "最高", "最低", "成交量", "成交额", "涨跌幅", "换手率"]:
+    daily = daily.rename(columns={
+        "date": "日期", "open": "开盘", "close": "收盘",
+        "high": "最高", "low": "最低", "amount": "成交量",
+    })
+    for col in ["开盘", "收盘", "最高", "最低", "成交量"]:
         daily[col] = pd.to_numeric(daily[col], errors="coerce")
+    daily["成交额"] = 0
+    daily["涨跌幅"] = daily["收盘"].pct_change() * 100
+    daily["换手率"] = 0
 
-    # 2. 个股 60 分钟线
-    min60 = retry_call(
-        ak.stock_zh_a_hist_min_em,
-        symbol=STOCK_CODE,
-        period="60",
-        adjust="qfq",
-    )
-    min60 = min60.rename(columns={"时间": "日期"})
-    for col in ["开盘", "收盘", "最高", "最低", "成交量", "成交额"]:
-        min60[col] = pd.to_numeric(min60[col], errors="coerce")
+    # 2. 个股 60 分钟线（新浪接口需带 sh 前缀，失败时降级为 None）
+    min60 = None
+    try:
+        min60 = retry_call(
+            ak.stock_zh_a_hist_min_sina,
+            symbol="sh" + STOCK_CODE,
+            period="60",
+        )
+        min60 = min60.rename(columns={"day": "日期", "open": "开盘", "close": "收盘", "high": "最高", "low": "最低", "volume": "成交量"})
+        for col in ["开盘", "收盘", "最高", "最低", "成交量"]:
+            min60[col] = pd.to_numeric(min60[col], errors="coerce")
+        min60["成交额"] = 0
+    except Exception as e:
+        print(f"[警告] 60分钟线拉取失败，将使用日线指标兜底: {e}")
 
-    # 3. 科创50指数日线
+    # 3. 科创50指数日线（腾讯接口）
     index_df = retry_call(
-        ak.index_zh_a_hist,
-        symbol=INDEX_CODE,
-        period="daily",
+        ak.stock_zh_index_daily_tx,
+        symbol="sh" + INDEX_CODE,
         start_date=(now_cn - datetime.timedelta(days=30)).strftime("%Y%m%d"),
         end_date=end_date,
     )
+    index_df = index_df.rename(columns={"date": "日期", "close": "收盘"})
     index_df["收盘"] = pd.to_numeric(index_df["收盘"], errors="coerce")
-    index_df["涨跌幅"] = pd.to_numeric(index_df["涨跌幅"], errors="coerce")
+    index_df["涨跌幅"] = index_df["收盘"].pct_change() * 100
 
     return daily, min60, index_df
 
@@ -155,10 +165,13 @@ def evaluate_checklist(daily: pd.DataFrame, min60: pd.DataFrame, index_df: pd.Da
     vwap = 0
 
     # --- 60分钟指标 ---
-    min60["RSI14"] = calc_rsi(min60["收盘"], 14)
-    min60["K"], min60["D"], min60["J"] = calc_kdj(min60)
-    m_now = min60.iloc[-1]
-    rsi_60 = float(m_now["RSI14"])
+    if min60 is not None and len(min60) > 0:
+        min60["RSI14"] = calc_rsi(min60["收盘"], 14)
+        min60["K"], min60["D"], min60["J"] = calc_kdj(min60)
+        m_now = min60.iloc[-1]
+        rsi_60 = float(m_now["RSI14"])
+    else:
+        rsi_60 = rsi_daily
 
     # --- 指数 ---
     idx_latest = index_df.iloc[-1]
