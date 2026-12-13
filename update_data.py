@@ -118,7 +118,7 @@ def fetch_market_data():
 
     # 3. 科创50指数日线（腾讯接口）
     index_df = retry_call(
-        ak.stock_zh_index_daily_tx,
+        getattr(ak, "index_zh_daily_tx", None) or ak.stock_zh_index_daily_tx,
         symbol="sh" + INDEX_CODE,
         start_date=(now_cn - datetime.timedelta(days=30)).strftime("%Y%m%d"),
         end_date=end_date,
