@@ -91,11 +91,16 @@ def fetch_market_data():
         end_date=end_date,
         adjust="qfq",
     )
-    # 腾讯接口返回列名: 日期, 开盘, 收盘, 最高, 最低, 成交量, 成交额
-    # 为了兼容 evaluate_checklist，补齐缺失字段
-    daily = daily.rename(columns={"日期": "日期", "开盘": "开盘", "收盘": "收盘", "最高": "最高", "最低": "最低", "成交量": "成交量", "成交额": "成交额"})
+    # 腾讯接口返回英文列名: date, open, close, high, low, amount
+    daily = daily.rename(columns={
+        "date": "日期", "open": "开盘", "close": "收盘",
+        "high": "最高", "low": "最低", "amount": "成交量",
+    })
+    for col in ["开盘", "收盘", "最高", "最低", "成交量"]:
+        daily[col] = pd.to_numeric(daily[col], errors="coerce")
+    daily["成交额"] = 0
     daily["涨跌幅"] = daily["收盘"].pct_change() * 100
-    daily["换手率"] = 0 # 腾讯接口不直接返回换手率，设为0
+    daily["换手率"] = 0
 
     # 个股 60 分钟线
     # 改用 stock_zh_a_minute (新浪接口)
@@ -116,7 +121,8 @@ def fetch_market_data():
         start_date=(now_cn - datetime.timedelta(days=30)).strftime("%Y%m%d"),
         end_date=end_date,
     )
-    index_df = index_df.rename(columns={"日期": "日期", "收盘": "收盘"})
+    index_df = index_df.rename(columns={"date": "日期", "close": "收盘"})
+    index_df["收盘"] = pd.to_numeric(index_df["收盘"], errors="coerce")
     index_df["涨跌幅"] = index_df["收盘"].pct_change() * 100
 
     return daily, min60, index_df
