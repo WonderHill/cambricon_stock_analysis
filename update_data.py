@@ -102,15 +102,14 @@ def fetch_market_data():
     daily["涨跌幅"] = daily["收盘"].pct_change() * 100
     daily["换手率"] = 0
 
-    # 个股 60 分钟线
-    # 改用 stock_zh_a_minute (新浪接口)
+    # 个股 60 分钟线 (新浪接口)
     min60 = retry_call(
-        ak.stock_zh_a_minute,
+        ak.stock_zh_a_hist_min_sina,
         symbol=STOCK_CODE,
         period="60",
     )
-    # 新浪接口返回: date, open, close, high, low, volume
-    min60 = min60.rename(columns={"date": "日期", "open": "开盘", "close": "收盘", "high": "最高", "low": "最低", "volume": "成交量"})
+    # 新浪接口返回: day, open, high, low, close, volume
+    min60 = min60.rename(columns={"day": "日期", "open": "开盘", "close": "收盘", "high": "最高", "low": "最低", "volume": "成交量"})
     min60["成交额"] = 0 # 补齐
 
     # 科创50指数日线
