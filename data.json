@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14 21:34:19 CST",
+  "updatedAt": "2026-12-15 09:54:20 CST",
   "tradeDate": "2026-12-14",
   "stock": {
     "code": "688256.SH",
@@ -19,9 +19,9 @@
     "resistance": 1137.86
   },
   "indicators": {
-    "rsiDaily": 48.47,
-    "rsi60m": 39.98,
-    "macd": -10.7,
+    "rsiDaily": 48.43,
+    "rsi60m": 39.96,
+    "macd": -10.68,
     "volRatio": 0.74,
     "indexPct": -1.1
   },
@@ -57,7 +57,7 @@
       "indicator": "RSI(14)",
       "status": "pass",
       "statusLabel": "正常",
-      "metric": "48.5",
+      "metric": "48.4",
       "detail": "超买或超卖"
     },
     {
@@ -66,7 +66,7 @@
       "indicator": "MACD",
       "status": "fail",
       "statusLabel": "空头",
-      "metric": "-10.70",
+      "metric": "-10.68",
       "detail": "金叉/死叉"
     },
     {
