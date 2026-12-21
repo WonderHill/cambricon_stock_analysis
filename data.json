@@ -1,35 +1,35 @@
 {
-  "updatedAt": "2026-12-18 20:52:58 CST",
-  "tradeDate": "2026-12-18",
+  "updatedAt": "2026-12-21 23:30:42 CST",
+  "tradeDate": "2026-12-21",
   "stock": {
     "code": "688256.SH",
     "name": "寒武纪",
-    "price": 940.0,
-    "pctChange": -0.74,
+    "price": 916.45,
+    "pctChange": -2.51,
     "vwap": 0,
     "turnover": 0.0,
     "amountYi": 0.0
   },
   "levels": {
-    "stopLoss": 953.01,
-    "ma60": 963.7,
-    "ma20": 1003.17,
-    "ma10": 985.98,
-    "ma5": 959.26,
-    "resistance": 1133.21
+    "stopLoss": 953.09,
+    "ma60": 960.42,
+    "ma20": 1003.26,
+    "ma10": 977.13,
+    "ma5": 947.8,
+    "resistance": 1133.06
   },
   "indicators": {
-    "rsiDaily": 44.85,
-    "rsi60m": 39.38,
-    "macd": -25.14,
-    "volRatio": 0.74,
-    "indexPct": 0.28
+    "rsiDaily": 42.27,
+    "rsi60m": 35.55,
+    "macd": -28.43,
+    "volRatio": 0.92,
+    "indexPct": -1.04
   },
   "verdict": {
     "level": "wait",
     "title": "暂不满足买点条件，继续观望",
-    "summary": "存在 3 项关键指标未达标，短线结构或板块环境偏弱，建议耐心等待企稳信号。",
-    "passCount": 3,
+    "summary": "存在 4 项关键指标未达标，短线结构或板块环境偏弱，建议耐心等待企稳信号。",
+    "passCount": 2,
     "totalCount": 6
   },
   "checks": [
@@ -39,7 +39,7 @@
       "indicator": "MA5/MA20",
       "status": "fail",
       "statusLabel": "弱",
-      "metric": "940.00",
+      "metric": "916.45",
       "detail": "均线空头或缠绕"
     },
     {
@@ -48,8 +48,8 @@
       "indicator": "BOLL上轨",
       "status": "pass",
       "statusLabel": "安全",
-      "metric": "940.00",
-      "detail": "上限1133.21"
+      "metric": "916.45",
+      "detail": "上限1133.06"
     },
     {
       "key": "rsi",
@@ -57,7 +57,7 @@
       "indicator": "RSI(14)",
       "status": "pass",
       "statusLabel": "正常",
-      "metric": "44.9",
+      "metric": "42.3",
       "detail": "超买或超卖"
     },
     {
@@ -66,7 +66,7 @@
       "indicator": "MACD",
       "status": "fail",
       "statusLabel": "空头",
-      "metric": "-25.14",
+      "metric": "-28.43",
       "detail": "金叉/死叉"
     },
     {
@@ -75,17 +75,17 @@
       "indicator": "成交量比",
       "status": "fail",
       "statusLabel": "缩量",
-      "metric": "0.74",
+      "metric": "0.92",
       "detail": "量能趋势"
     },
     {
       "key": "sector",
       "title": "板块共振",
       "indicator": "科创50指数",
-      "status": "pass",
-      "statusLabel": "跟随",
-      "metric": "1343.90 (+0.28%)",
-      "detail": "板块表现尚可"
+      "status": "fail",
+      "statusLabel": "独立/走弱",
+      "metric": "1329.98 (-1.04%)",
+      "detail": "板块胜率偏低。"
     }
   ]
 }
