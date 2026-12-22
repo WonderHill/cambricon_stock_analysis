@@ -1,29 +1,29 @@
 {
-  "updatedAt": "2026-12-21 23:30:42 CST",
-  "tradeDate": "2026-12-21",
+  "updatedAt": "2026-12-22 22:08:51 CST",
+  "tradeDate": "2026-12-22",
   "stock": {
     "code": "688256.SH",
     "name": "寒武纪",
-    "price": 916.45,
-    "pctChange": -2.51,
+    "price": 900.0,
+    "pctChange": -1.79,
     "vwap": 0,
     "turnover": 0.0,
     "amountYi": 0.0
   },
   "levels": {
-    "stopLoss": 953.09,
-    "ma60": 960.42,
-    "ma20": 1003.26,
-    "ma10": 977.13,
-    "ma5": 947.8,
-    "resistance": 1133.06
+    "stopLoss": 949.77,
+    "ma60": 956.87,
+    "ma20": 999.76,
+    "ma10": 966.77,
+    "ma5": 930.6,
+    "resistance": 1136.9
   },
   "indicators": {
-    "rsiDaily": 42.27,
-    "rsi60m": 35.55,
-    "macd": -28.43,
+    "rsiDaily": 40.48,
+    "rsi60m": 32.37,
+    "macd": -31.29,
     "volRatio": 0.92,
-    "indexPct": -1.04
+    "indexPct": -3.73
   },
   "verdict": {
     "level": "wait",
@@ -39,7 +39,7 @@
       "indicator": "MA5/MA20",
       "status": "fail",
       "statusLabel": "弱",
-      "metric": "916.45",
+      "metric": "900.00",
       "detail": "均线空头或缠绕"
     },
     {
@@ -48,8 +48,8 @@
       "indicator": "BOLL上轨",
       "status": "pass",
       "statusLabel": "安全",
-      "metric": "916.45",
-      "detail": "上限1133.06"
+      "metric": "900.00",
+      "detail": "上限1136.90"
     },
     {
       "key": "rsi",
@@ -57,7 +57,7 @@
       "indicator": "RSI(14)",
       "status": "pass",
       "statusLabel": "正常",
-      "metric": "42.3",
+      "metric": "40.5",
       "detail": "超买或超卖"
     },
     {
@@ -66,7 +66,7 @@
       "indicator": "MACD",
       "status": "fail",
       "statusLabel": "空头",
-      "metric": "-28.43",
+      "metric": "-31.29",
       "detail": "金叉/死叉"
     },
     {
@@ -84,7 +84,7 @@
       "indicator": "科创50指数",
       "status": "fail",
       "statusLabel": "独立/走弱",
-      "metric": "1329.98 (-1.04%)",
+      "metric": "1280.35 (-3.73%)",
       "detail": "板块胜率偏低。"
     }
   ]
