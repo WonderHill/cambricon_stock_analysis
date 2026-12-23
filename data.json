@@ -1,29 +1,29 @@
 {
-  "updatedAt": "2026-12-22 22:08:51 CST",
-  "tradeDate": "2026-12-22",
+  "updatedAt": "2026-12-23 21:54:27 CST",
+  "tradeDate": "2026-12-23",
   "stock": {
     "code": "688256.SH",
     "name": "寒武纪",
-    "price": 900.0,
-    "pctChange": -1.79,
+    "price": 895.0,
+    "pctChange": -0.56,
     "vwap": 0,
     "turnover": 0.0,
     "amountYi": 0.0
   },
   "levels": {
-    "stopLoss": 949.77,
-    "ma60": 956.87,
-    "ma20": 999.76,
-    "ma10": 966.77,
-    "ma5": 930.6,
-    "resistance": 1136.9
+    "stopLoss": 949.15,
+    "ma60": 953.11,
+    "ma20": 999.11,
+    "ma10": 952.87,
+    "ma5": 919.7,
+    "resistance": 1138.18
   },
   "indicators": {
-    "rsiDaily": 40.48,
-    "rsi60m": 32.37,
-    "macd": -31.29,
-    "volRatio": 0.92,
-    "indexPct": -3.73
+    "rsiDaily": 39.94,
+    "rsi60m": 34.06,
+    "macd": -32.2,
+    "volRatio": 1.05,
+    "indexPct": -2.67
   },
   "verdict": {
     "level": "wait",
@@ -39,7 +39,7 @@
       "indicator": "MA5/MA20",
       "status": "fail",
       "statusLabel": "弱",
-      "metric": "900.00",
+      "metric": "895.00",
       "detail": "均线空头或缠绕"
     },
     {
@@ -48,16 +48,16 @@
       "indicator": "BOLL上轨",
       "status": "pass",
       "statusLabel": "安全",
-      "metric": "900.00",
-      "detail": "上限1136.90"
+      "metric": "895.00",
+      "detail": "上限1138.18"
     },
     {
       "key": "rsi",
       "title": "RSI指标",
       "indicator": "RSI(14)",
-      "status": "pass",
+      "status": "fail",
       "statusLabel": "正常",
-      "metric": "40.5",
+      "metric": "39.9",
       "detail": "超买或超卖"
     },
     {
@@ -66,16 +66,16 @@
       "indicator": "MACD",
       "status": "fail",
       "statusLabel": "空头",
-      "metric": "-31.29",
+      "metric": "-32.20",
       "detail": "金叉/死叉"
     },
     {
       "key": "vol",
       "title": "量能倍缩",
       "indicator": "成交量比",
-      "status": "fail",
-      "statusLabel": "缩量",
-      "metric": "0.92",
+      "status": "pass",
+      "statusLabel": "放量",
+      "metric": "1.05",
       "detail": "量能趋势"
     },
     {
@@ -84,7 +84,7 @@
       "indicator": "科创50指数",
       "status": "fail",
       "statusLabel": "独立/走弱",
-      "metric": "1280.35 (-3.73%)",
+      "metric": "1246.21 (-2.67%)",
       "detail": "板块胜率偏低。"
     }
   ]
