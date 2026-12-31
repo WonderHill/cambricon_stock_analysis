@@ -1,29 +1,29 @@
 {
-  "updatedAt": "2026-12-30 22:25:30 CST",
-  "tradeDate": "2026-12-30",
+  "updatedAt": "2026-12-31 22:37:42 CST",
+  "tradeDate": "2026-12-31",
   "stock": {
     "code": "688256.SH",
     "name": "寒武纪",
-    "price": 839.73,
-    "pctChange": -0.21,
+    "price": 837.7,
+    "pctChange": -0.24,
     "vwap": 0,
     "turnover": 0.0,
     "amountYi": 0.0
   },
   "levels": {
-    "stopLoss": 896.9,
-    "ma60": 936.35,
-    "ma20": 944.11,
-    "ma10": 886.25,
-    "ma5": 852.8,
-    "resistance": 1080.57
+    "stopLoss": 887.49,
+    "ma60": 933.96,
+    "ma20": 934.2,
+    "ma10": 875.32,
+    "ma5": 842.58,
+    "resistance": 1071.38
   },
   "indicators": {
-    "rsiDaily": 34.11,
-    "rsi60m": 34.51,
-    "macd": -31.89,
-    "volRatio": 0.75,
-    "indexPct": 0.11
+    "rsiDaily": 33.87,
+    "rsi60m": 37.75,
+    "macd": -28.43,
+    "volRatio": 0.9,
+    "indexPct": 1.69
   },
   "verdict": {
     "level": "wait",
@@ -39,7 +39,7 @@
       "indicator": "MA5/MA20",
       "status": "fail",
       "statusLabel": "弱",
-      "metric": "839.73",
+      "metric": "837.70",
       "detail": "均线空头或缠绕"
     },
     {
@@ -48,8 +48,8 @@
       "indicator": "BOLL上轨",
       "status": "pass",
       "statusLabel": "安全",
-      "metric": "839.73",
-      "detail": "上限1080.57"
+      "metric": "837.70",
+      "detail": "上限1071.38"
     },
     {
       "key": "rsi",
@@ -57,7 +57,7 @@
       "indicator": "RSI(14)",
       "status": "fail",
       "statusLabel": "正常",
-      "metric": "34.1",
+      "metric": "33.9",
       "detail": "超买或超卖"
     },
     {
@@ -66,7 +66,7 @@
       "indicator": "MACD",
       "status": "fail",
       "statusLabel": "空头",
-      "metric": "-31.89",
+      "metric": "-28.43",
       "detail": "金叉/死叉"
     },
     {
@@ -75,7 +75,7 @@
       "indicator": "成交量比",
       "status": "fail",
       "statusLabel": "缩量",
-      "metric": "0.75",
+      "metric": "0.90",
       "detail": "量能趋势"
     },
     {
@@ -84,7 +84,7 @@
       "indicator": "科创50指数",
       "status": "pass",
       "statusLabel": "跟随",
-      "metric": "1217.91 (+0.11%)",
+      "metric": "1238.45 (+1.69%)",
       "detail": "板块表现尚可"
     }
   ]
